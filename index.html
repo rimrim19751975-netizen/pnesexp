@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SNEPS Expert Support - Programme National d'Éducation Sanitaire</title>
+    
+    <!-- Fonts & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #065f46; /* Emerald 800 */
+            --secondary: #b45309; /* Amber 700 */
+            --accent: #10b981; /* Emerald 500 */
+            --bg-glass: rgba(255, 255, 255, 0.85);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+            transition: all 0.3s ease;
+        }
+
+        [dir="rtl"] {
+            font-family: 'Cairo', sans-serif;
+        }
+
+        .glass-morphism {
+            background: var(--bg-glass);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
+        }
+
+        .gradient-bg {
+            background: linear-gradient(135deg, #064e3b 0%, #065f46 100%);
+        }
+
+        .card-hover {
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+        }
+        .card-hover:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+        }
+
+        .sidebar-link {
+            transition: all 0.2s ease;
+        }
+        .sidebar-link.active {
+            background-color: rgba(16, 185, 129, 0.1);
+            color: var(--primary);
+            border-left: 4px solid var(--primary);
+        }
+        [dir="rtl"] .sidebar-link.active {
+            border-left: none;
+            border-right: 4px solid var(--primary);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #059669; border-radius: 10px; }
+
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            body { background: white; }
+            .expert-card-print { border: 1px solid #eee; padding: 20px; page-break-inside: avoid; }
+        }
+
+        /* Loading Spinner */
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid var(--primary);
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .bento-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1.5rem;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+
+    <!-- App Overlay for Modals -->
+    <div id="modal-overlay" class="fixed inset-0 bg-black/50 z-40 hidden backdrop-blur-sm transition-opacity duration-300"></div>
+
+    <!-- Layout Wrapper -->
+    <div class="flex flex-col lg:flex-row min-h-screen">
+        
+        <!-- Navigation Sidebar (Desktop) -->
+        <aside class="no-print w-full lg:w-72 bg-white border-r border-slate-200 z-30 flex-shrink-0 lg:fixed lg:h-full overflow-y-auto">
+            <div class="p-6">
+                <div class="flex items-center gap-3 mb-8">
+                    <div class="w-10 h-10 gradient-bg rounded-xl flex items-center justify-center text-white shadow-lg shadow-emerald-900/20">
+                        <i class="fas fa-hand-holding-medical text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-slate-800 leading-tight tracking-tight text-sm" data-i18n="appTitle">PNES Experts</h1>
+                        <p class="text-[10px] text-slate-500 font-medium uppercase tracking-wider" data-i18n="appSubtitle">Support Committee</p>
+                    </div>
+                </div>
+
+                <nav class="space-y-1">
+                    <button onclick="switchTab('dashboard')" class="sidebar-link active w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-50">
+                        <i class="fas fa-chart-pie w-5"></i>
+                        <span data-i18n="navDashboard">Tableau de bord</span>
+                    </button>
+                    <button onclick="switchTab('directory')" class="sidebar-link w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-50">
+                        <i class="fas fa-users w-5"></i>
+                        <span data-i18n="navDirectory">Annuaire</span>
+                    </button>
+                    <button onclick="switchTab('import')" class="sidebar-link w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-50">
+                        <i class="fas fa-file-import w-5"></i>
+                        <span data-i18n="navImport">Importer & Sync</span>
+                    </button>
+                    <button onclick="switchTab('settings')" class="sidebar-link w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-50">
+                        <i class="fas fa-cog w-5"></i>
+                        <span data-i18n="navSettings">Paramètres</span>
+                    </button>
+                </nav>
+
+                <div class="mt-10 pt-6 border-t border-slate-100">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-4 px-4" data-i18n="langTitle">Langue / اللغة</p>
+                    <div class="flex gap-2 px-2">
+                        <button onclick="setLanguage('fr')" id="lang-fr" class="flex-1 py-2 px-3 rounded-md text-xs font-bold border border-slate-200 hover:border-emerald-500 transition-all">FR</button>
+                        <button onclick="setLanguage('ar')" id="lang-ar" class="flex-1 py-2 px-3 rounded-md text-xs font-bold border border-slate-200 hover:border-emerald-500 transition-all">العربية</button>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 lg:ml-72 transition-all duration-300">
+            
+            <!-- Top Header -->
+            <header class="no-print sticky top-0 bg-white/80 backdrop-blur-md border-b border-slate-200 z-20 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <button id="mobile-menu-btn" class="lg:hidden p-2 text-slate-500"><i class="fas fa-bars"></i></button>
+                    <h2 id="page-title" class="text-lg font-bold text-slate-800" data-i18n="navDashboard">Tableau de bord</h2>
+                </div>
+                
+                <div class="flex items-center gap-4">
+                    <div class="relative hidden md:block">
+                        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="text" id="global-search" oninput="handleSearch(this.value)" placeholder="Rechercher un expert..." class="pl-10 pr-4 py-2 bg-slate-100 border-none rounded-full text-sm w-64 focus:ring-2 focus:ring-emerald-500 transition-all" data-i18n-placeholder="searchPlaceholder">
+                    </div>
+                    <button onclick="openAddModal()" class="gradient-bg text-white px-4 py-2 rounded-lg text-sm font-bold shadow-md hover:opacity-90 transition-all flex items-center gap-2">
+                        <i class="fas fa-plus"></i>
+                        <span data-i18n="btnAddExpert">Ajouter</span>
+                    </button>
+                </div>
+            </header>
+
+            <div class="p-6 lg:p-10">
+                
+                <!-- DASHBOARD TAB -->
+                <section id="tab-dashboard" class="tab-content">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+                        <div class="glass-morphism rounded-2xl p-6 flex items-center gap-5 border-l-4 border-emerald-600">
+                            <div class="w-12 h-12 bg-emerald-100 rounded-xl flex items-center justify-center text-emerald-600">
+                                <i class="fas fa-users-viewfinder text-xl"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider" data-i18n="statTotal">Total Experts</p>
+                                <h3 id="stat-total-count" class="text-2xl font-black text-slate-800">0</h3>
+                            </div>
+                        </div>
+                        <div class="glass-morphism rounded-2xl p-6 flex items-center gap-5 border-l-4 border-amber-500">
+                            <div class="w-12 h-12 bg-amber-100 rounded-xl flex items-center justify-center text-amber-600">
+                                <i class="fas fa-award text-xl"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider" data-i18n="statExp">Moyenne Exp.</p>
+                                <h3 id="stat-avg-exp" class="text-2xl font-black text-slate-800">0 ans</h3>
+                            </div>
+                        </div>
+                        <div class="glass-morphism rounded-2xl p-6 flex items-center gap-5 border-l-4 border-blue-500">
+                            <div class="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center text-blue-600">
+                                <i class="fas fa-microscope text-xl"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider" data-i18n="statDomains">Domaines</p>
+                                <h3 id="stat-domains-count" class="text-2xl font-black text-slate-800">0</h3>
+                            </div>
+                        </div>
+                        <div class="glass-morphism rounded-2xl p-6 flex items-center gap-5 border-l-4 border-purple-500">
+                            <div class="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center text-purple-600">
+                                <i class="fas fa-camera text-xl"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider" data-i18n="statPhotos">Photos</p>
+                                <h3 id="stat-photos-count" class="text-2xl font-black text-slate-800">0</h3>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+                            <h4 class="font-bold text-slate-800 mb-6 flex items-center justify-between">
+                                <span data-i18n="chartExperience">Distribution de l'expérience</span>
+                                <i class="fas fa-ellipsis-v text-slate-300"></i>
+                            </h4>
+                            <div class="h-64 relative">
+                                <canvas id="chart-experience"></canvas>
+                            </div>
+                        </div>
+                        <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+                            <h4 class="font-bold text-slate-800 mb-6 flex items-center justify-between">
+                                <span data-i18n="recentExperts">Experts Récents</span>
+                                <button onclick="switchTab('directory')" class="text-xs text-emerald-600 font-bold hover:underline" data-i18n="btnSeeAll">Voir tout</button>
+                            </h4>
+                            <div id="recent-experts-list" class="space-y-4">
+                                <!-- Populated via JS -->
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- DIRECTORY TAB -->
+                <section id="tab-directory" class="tab-content hidden">
+                    <div class="flex flex-col md:flex-row gap-4 mb-8 items-center justify-between">
+                        <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-lg">
+                            <button onclick="setGridView(true)" id="view-grid" class="p-2 rounded-md bg-white shadow-sm text-emerald-600"><i class="fas fa-th-large"></i></button>
+                            <button onclick="setGridView(false)" id="view-list" class="p-2 rounded-md text-slate-500 hover:bg-white transition-all"><i class="fas fa-list"></i></button>
+                        </div>
+                        <div class="flex gap-3">
+                            <select id="filter-domain" onchange="renderExperts()" class="bg-white border border-slate-200 rounded-lg px-4 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                                <option value="" data-i18n="filterAllDomains">Tous les domaines</option>
+                            </select>
+                            <button onclick="exportToExcel()" class="bg-slate-800 text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 hover:bg-slate-900 transition-all">
+                                <i class="fas fa-file-excel"></i>
+                                <span data-i18n="btnExport">Exporter</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="experts-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6">
+                        <!-- Expert Cards injected here -->
+                    </div>
+                    
+                    <div id="empty-state" class="hidden flex-col items-center justify-center py-20 text-slate-400">
+                        <i class="fas fa-user-slash text-6xl mb-4 opacity-20"></i>
+                        <p class="font-medium" data-i18n="noResults">Aucun expert trouvé</p>
+                    </div>
+                </section>
+
+                <!-- IMPORT TAB -->
+                <section id="tab-import" class="tab-content hidden">
+                    <div class="max-w-4xl mx-auto space-y-8">
+                        <!-- Excel Import Card -->
+                        <div class="bg-white rounded-2xl border-2 border-dashed border-slate-200 p-10 text-center hover:border-emerald-400 transition-all group">
+                            <div class="w-20 h-20 bg-emerald-50 rounded-full flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform">
+                                <i class="fas fa-file-excel text-3xl text-emerald-500"></i>
+                            </div>
+                            <h3 class="text-xl font-bold text-slate-800 mb-2" data-i18n="importExcelTitle">Importer Fichier Excel</h3>
+                            <p class="text-slate-500 mb-8 max-w-md mx-auto text-sm" data-i18n="importExcelDesc">Glissez votre fichier de données expert (.xlsx, .xls) pour mettre à jour la base de données instantanément.</p>
+                            <input type="file" id="excel-input" accept=".xlsx, .xls" class="hidden" onchange="handleExcelImport(event)">
+                            <button onclick="document.getElementById('excel-input').click()" class="bg-emerald-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-emerald-700 shadow-lg shadow-emerald-200 transition-all flex items-center gap-3 mx-auto">
+                                <i class="fas fa-cloud-upload-alt"></i>
+                                <span data-i18n="btnChooseFile">Choisir le fichier</span>
+                            </button>
+                        </div>
+
+                        <!-- Photos Import Card -->
+                        <div class="bg-white rounded-2xl border-2 border-dashed border-slate-200 p-10 text-center hover:border-blue-400 transition-all group">
+                            <div class="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform">
+                                <i class="fas fa-images text-3xl text-blue-500"></i>
+                            </div>
+                            <h3 class="text-xl font-bold text-slate-800 mb-2" data-i18n="importPhotosTitle">Pack de Photos (.jpg, .png)</h3>
+                            <p class="text-slate-500 mb-8 max-w-md mx-auto text-sm" data-i18n="importPhotosDesc">Téléchargez plusieurs photos à la fois. Le système les associera automatiquement aux experts par nom.</p>
+                            <input type="file" id="photos-input" multiple accept="image/*" class="hidden" onchange="handlePhotosImport(event)">
+                            <button onclick="document.getElementById('photos-input').click()" class="bg-blue-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all flex items-center gap-3 mx-auto">
+                                <i class="fas fa-folder-open"></i>
+                                <span data-i18n="btnChoosePhotos">Sélectionner les photos</span>
+                            </button>
+                        </div>
+
+                        <!-- Batch Actions -->
+                        <div class="bg-red-50 rounded-2xl p-6 border border-red-100 flex items-center justify-between">
+                            <div>
+                                <h4 class="font-bold text-red-800" data-i18n="dangerZone">Zone de danger</h4>
+                                <p class="text-xs text-red-600" data-i18n="dangerDesc">Effacer définitivement tous les experts et les photos de cette application.</p>
+                            </div>
+                            <button onclick="clearAllData()" class="bg-white text-red-600 border border-red-200 px-4 py-2 rounded-lg text-xs font-bold hover:bg-red-600 hover:text-white transition-all">
+                                <i class="fas fa-trash-alt mr-2"></i>
+                                <span data-i18n="btnClearAll">Tout effacer</span>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SETTINGS TAB -->
+                <section id="tab-settings" class="tab-content hidden">
+                    <div class="max-w-2xl bg-white rounded-2xl border border-slate-200 p-8">
+                        <h3 class="text-xl font-bold text-slate-800 mb-6" data-i18n="navSettings">Paramètres</h3>
+                        
+                        <div class="space-y-6">
+                            <div class="flex items-center justify-between p-4 bg-slate-50 rounded-xl">
+                                <div>
+                                    <p class="font-bold text-slate-700 text-sm" data-i18n="settingBackup">Sauvegarde automatique</p>
+                                    <p class="text-xs text-slate-500" data-i18n="settingBackupDesc">Sauvegarde les données localement dans le navigateur.</p>
+                                </div>
+                                <div class="w-12 h-6 bg-emerald-500 rounded-full relative cursor-pointer">
+                                    <div class="absolute right-1 top-1 w-4 h-4 bg-white rounded-full"></div>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between p-4 bg-slate-50 rounded-xl">
+                                <div>
+                                    <p class="font-bold text-slate-700 text-sm" data-i18n="settingHighRes">Photos haute résolution</p>
+                                    <p class="text-xs text-slate-500" data-i18n="settingHighResDesc">Optimiser pour la qualité d'affichage au lieu de l'espace disque.</p>
+                                </div>
+                                <div class="w-12 h-6 bg-slate-300 rounded-full relative cursor-pointer">
+                                    <div class="absolute left-1 top-1 w-4 h-4 bg-white rounded-full"></div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-10 pt-10 border-t border-slate-100 text-center">
+                            <p class="text-xs text-slate-400">SNEPS Expert Support v2.5.0 Professional</p>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL: ADD/EDIT EXPERT -->
+    <div id="expert-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-10 hidden">
+        <div class="bg-white w-full max-w-4xl max-h-full rounded-3xl shadow-2xl overflow-hidden flex flex-col scale-95 opacity-0 transition-all duration-300" id="expert-modal-content">
+            <div class="p-6 md:p-8 bg-slate-50 border-b flex items-center justify-between sticky top-0 z-10">
+                <h3 class="text-xl font-black text-slate-800 flex items-center gap-3">
+                    <i class="fas fa-user-circle text-emerald-600"></i>
+                    <span id="modal-expert-title" data-i18n="btnAddExpert">Ajouter un expert</span>
+                </h3>
+                <button onclick="closeExpertModal()" class="w-10 h-10 rounded-full bg-white border flex items-center justify-center text-slate-400 hover:text-red-500 transition-all">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto p-6 md:p-8">
+                <form id="expert-form" class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+                    <input type="hidden" id="expert-id">
+                    
+                    <div class="col-span-1 md:col-span-2 flex flex-col md:flex-row items-center gap-6 mb-4">
+                        <div class="relative group">
+                            <div id="photo-preview-container" class="w-32 h-32 rounded-3xl bg-slate-100 border-2 border-dashed border-slate-300 flex items-center justify-center overflow-hidden group-hover:border-emerald-400 transition-all">
+                                <img id="expert-photo-preview" src="" class="w-full h-full object-cover hidden">
+                                <i id="photo-icon" class="fas fa-camera text-3xl text-slate-300 group-hover:text-emerald-400"></i>
+                            </div>
+                            <input type="file" id="expert-photo-input" accept="image/*" class="hidden" onchange="previewPhoto(event)">
+                            <button type="button" onclick="document.getElementById('expert-photo-input').click()" class="absolute -bottom-2 -right-2 w-8 h-8 bg-white border shadow-md rounded-lg flex items-center justify-center text-emerald-600 hover:bg-emerald-50 transition-all">
+                                <i class="fas fa-pencil-alt text-xs"></i>
+                            </button>
+                        </div>
+                        <div class="flex-1 text-center md:text-left">
+                            <p class="text-sm font-bold text-slate-700 mb-1" data-i18n="labelProfilePhoto">Photo de profil</p>
+                            <p class="text-[10px] text-slate-400 uppercase tracking-wider" data-i18n="photoRequirements">Format JPG, PNG. Taille max 2Mo.</p>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2" data-i18n="labelFullName">Nom Complet</label>
+                        <input type="text" id="field-name" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2" data-i18n="labelBirth">Date & Lieu de Naissance</label>
+                        <input type="text" id="field-birth" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2" data-i18n="labelWhatsapp">WhatsApp / Tél</label>
+                        <input type="text" id="field-whatsapp" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2" data-i18n="labelEmail">E-mail</label>
+                        <input type="email" id="field-email" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2" data-i18n="labelSocial">Réseaux Sociaux</label>
+                        <input type="text" id="field-social" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2" data-i18n="labelDiplomas">Diplômes</label>
+                        <input type="text" id="field-diplomas" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2" data-i18n="labelDomain">Domaine</label>
+                        <input type="text" id="field-domain" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2" data-i18n="labelYears">Années d'expérience</label>
+                        <input type="number" id="field-years" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all">
+                    </div>
+                    <div class="col-span-1 md:col-span-2">
+                        <label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2" data-i18n="labelFunctions">Principales fonctions occupées</label>
+                        <textarea id="field-functions" rows="3" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all"></textarea>
+                    </div>
+                    <div class="col-span-1 md:col-span-2">
+                        <label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2" data-i18n="labelExperience">Expérience en Comms & Changement Social</label>
+                        <textarea id="field-commExp" rows="3" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all"></textarea>
+                    </div>
+                </form>
+            </div>
+            
+            <div class="p-8 bg-white border-t flex items-center justify-end gap-4 sticky bottom-0">
+                <button onclick="closeExpertModal()" class="px-6 py-3 rounded-xl font-bold text-slate-500 hover:bg-slate-100 transition-all" data-i18n="btnCancel">Annuler</button>
+                <button onclick="saveExpert()" class="px-10 py-3 rounded-xl font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-lg shadow-emerald-100 transition-all flex items-center gap-2">
+                    <i class="fas fa-check"></i>
+                    <span data-i18n="btnSave">Enregistrer</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: VIEW EXPERT DETAIL -->
+    <div id="view-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-10 hidden">
+        <div class="bg-white w-full max-w-5xl max-h-full rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col md:flex-row scale-95 opacity-0 transition-all duration-300" id="view-modal-content">
+            <!-- Left Side Panel -->
+            <div class="md:w-1/3 bg-slate-900 text-white p-8 md:p-12 flex flex-col items-center text-center overflow-y-auto">
+                <div class="w-48 h-48 rounded-[2rem] bg-slate-800 border-4 border-slate-700 mb-8 overflow-hidden shadow-2xl">
+                    <img id="view-photo" src="" class="w-full h-full object-cover">
+                </div>
+                <h3 id="view-name" class="text-2xl font-black mb-2 leading-tight">Expert Name</h3>
+                <span id="view-domain-badge" class="px-3 py-1 bg-emerald-500 text-[10px] font-black uppercase tracking-widest rounded-full mb-8">Expert Domaine</span>
+                
+                <div class="w-full space-y-6 text-left">
+                    <div class="flex items-start gap-4 p-4 bg-white/5 rounded-2xl">
+                        <i class="fab fa-whatsapp text-emerald-400 mt-1"></i>
+                        <div>
+                            <p class="text-[10px] font-bold text-slate-400 uppercase mb-1">WhatsApp</p>
+                            <a id="view-whatsapp" href="#" class="text-sm font-medium hover:text-emerald-400 break-all transition-all"></a>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-4 p-4 bg-white/5 rounded-2xl">
+                        <i class="far fa-envelope text-blue-400 mt-1"></i>
+                        <div>
+                            <p class="text-[10px] font-bold text-slate-400 uppercase mb-1">Email</p>
+                            <a id="view-email" href="#" class="text-sm font-medium hover:text-blue-400 break-all transition-all"></a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-auto pt-10 no-print flex gap-3">
+                    <button onclick="printExpertProfile()" class="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center hover:bg-white/20 transition-all">
+                        <i class="fas fa-print"></i>
+                    </button>
+                    <button onclick="editExpertFromView()" class="w-12 h-12 rounded-2xl bg-emerald-600 flex items-center justify-center hover:bg-emerald-700 transition-all">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right Content -->
+            <div class="flex-1 bg-white p-8 md:p-16 overflow-y-auto relative">
+                <button onclick="closeViewModal()" class="absolute top-8 right-8 w-12 h-12 rounded-2xl bg-slate-50 flex items-center justify-center text-slate-400 hover:text-red-500 transition-all no-print">
+                    <i class="fas fa-times"></i>
+                </button>
+
+                <div class="space-y-12">
+                    <section>
+                        <h4 class="text-[10px] font-black text-emerald-600 uppercase tracking-[0.2em] mb-4" data-i18n="viewSecInfo">Informations Générales</h4>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            <div>
+                                <p class="text-[10px] font-bold text-slate-400 uppercase mb-1" data-i18n="labelBirth">Naissance</p>
+                                <p id="view-birth" class="text-slate-800 font-semibold"></p>
+                            </div>
+                            <div>
+                                <p class="text-[10px] font-bold text-slate-400 uppercase mb-1" data-i18n="labelSocial">Réseaux Sociaux</p>
+                                <p id="view-social" class="text-slate-800 font-semibold"></p>
+                            </div>
+                            <div class="col-span-full">
+                                <p class="text-[10px] font-bold text-slate-400 uppercase mb-1" data-i18n="labelDiplomas">Diplômes</p>
+                                <p id="view-diplomas" class="text-slate-800 font-semibold"></p>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section>
+                        <h4 class="text-[10px] font-black text-emerald-600 uppercase tracking-[0.2em] mb-4" data-i18n="viewSecExperience">Profil Professionnel</h4>
+                        <div class="space-y-6">
+                            <div class="p-6 bg-slate-50 rounded-3xl border border-slate-100">
+                                <div class="flex items-center gap-4 mb-3">
+                                    <div class="w-10 h-10 bg-white rounded-xl shadow-sm flex items-center justify-center text-emerald-600 font-black" id="view-years-count">15</div>
+                                    <p class="font-bold text-slate-800 text-sm" data-i18n="yearsExpLong">Années d'expérience professionnelle</p>
+                                </div>
+                                <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                                    <div id="view-exp-bar" class="h-full gradient-bg transition-all duration-1000" style="width: 0%"></div>
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <p class="text-[10px] font-bold text-slate-400 uppercase mb-2" data-i18n="labelFunctions">Principales fonctions</p>
+                                <p id="view-functions" class="text-slate-600 text-sm leading-relaxed italic"></p>
+                            </div>
+
+                            <div>
+                                <p class="text-[10px] font-bold text-slate-400 uppercase mb-2" data-i18n="labelExperience">Communication & Changement de Comportement</p>
+                                <p id="view-commExp" class="text-slate-600 text-sm leading-relaxed"></p>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Translations ---
+        const i18n = {
+            fr: {
+                appTitle: "Experts SNEPS",
+                appSubtitle: "Comité de Support",
+                navDashboard: "Tableau de bord",
+                navDirectory: "Annuaire des experts",
+                navImport: "Importer & Sync",
+                navSettings: "Paramètres",
+                langTitle: "Langue",
+                btnAddExpert: "Ajouter un expert",
+                searchPlaceholder: "Rechercher un expert...",
+                statTotal: "Total Experts",
+                statExp: "Moyenne Exp.",
+                statDomains: "Domaines",
+                statPhotos: "Photos",
+                chartExperience: "Distribution de l'expérience",
+                recentExperts: "Dernières entrées",
+                btnSeeAll: "Voir tout",
+                filterAllDomains: "Tous les domaines",
+                btnExport: "Exporter Excel",
+                noResults: "Aucun expert trouvé",
+                importExcelTitle: "Importer Fichier Excel",
+                importExcelDesc: "Glissez votre fichier de données expert (.xlsx, .xls) pour mettre à jour la base de données.",
+                btnChooseFile: "Choisir le fichier",
+                importPhotosTitle: "Pack de Photos (.jpg, .png)",
+                importPhotosDesc: "Le système associera les photos aux noms d'experts automatiquement.",
+                btnChoosePhotos: "Sélectionner les photos",
+                dangerZone: "Zone de danger",
+                dangerDesc: "Effacer définitivement tous les experts et les photos.",
+                btnClearAll: "Tout effacer",
+                settingBackup: "Sauvegarde locale",
+                settingBackupDesc: "Données stockées dans le cache du navigateur.",
+                settingHighRes: "Images Haute Qualité",
+                settingHighResDesc: "Meilleur rendu visuel des profils.",
+                labelProfilePhoto: "Photo de profil",
+                photoRequirements: "Formats JPG/PNG acceptés.",
+                labelFullName: "Nom Complet",
+                labelBirth: "Date & Lieu de Naissance",
+                labelWhatsapp: "WhatsApp / Tél",
+                labelEmail: "E-mail",
+                labelSocial: "Réseaux Sociaux",
+                labelDiplomas: "Diplômes",
+                labelDomain: "Domaine d'expertise",
+                labelYears: "Années d'expérience",
+                labelFunctions: "Fonctions occupées",
+                labelExperience: "Com & Changement de comportement",
+                btnCancel: "Annuler",
+                btnSave: "Enregistrer",
+                viewSecInfo: "Informations Générales",
+                viewSecExperience: "Profil Professionnel",
+                yearsExpShort: "ans exp.",
+                yearsExpLong: "Années d'expérience professionnelle",
+                confirmDelete: "Voulez-vous vraiment supprimer cet expert ?",
+                successSave: "Expert enregistré avec succès",
+                successDelete: "Expert supprimé",
+                successImport: "Données importées avec succès",
+                errorImport: "Erreur lors de l'importation"
+            },
+            ar: {
+                appTitle: "خبراء البرنامج الوطني",
+                appSubtitle: "لجنة دعم الخبراء",
+                navDashboard: "لوحة التحكم",
+                navDirectory: "دليل الخبراء",
+                navImport: "استيراد ومزامنة",
+                navSettings: "الإعدادات",
+                langTitle: "اللغة",
+                btnAddExpert: "إضافة خبير",
+                searchPlaceholder: "البحث عن خبير...",
+                statTotal: "إجمالي الخبراء",
+                statExp: "متوسط الخبرة",
+                statDomains: "المجالات",
+                statPhotos: "الصور",
+                chartExperience: "توزيع الخبرات",
+                recentExperts: "أحدث المدخلات",
+                btnSeeAll: "عرض الكل",
+                filterAllDomains: "كل المجالات",
+                btnExport: "تصدير إكسل",
+                noResults: "لم يتم العثور على خبراء",
+                importExcelTitle: "استيراد ملف إكسل",
+                importExcelDesc: "اسحب ملف بيانات الخبراء (.xlsx، .xls) لتحديث قاعدة البيانات فوراً.",
+                btnChooseFile: "اختر الملف",
+                importPhotosTitle: "حزمة الصور (.jpg، .png)",
+                importPhotosDesc: "سيقوم النظام بربط الصور بأسماء الخبراء تلقائياً.",
+                btnChoosePhotos: "اختيار الصور",
+                dangerZone: "منطقة الخطر",
+                dangerDesc: "مسح جميع الخبراء والصور نهائياً من هذا التطبيق.",
+                btnClearAll: "مسح الكل",
+                settingBackup: "نسخ احتياطي تلقائي",
+                settingBackupDesc: "يتم تخزين البيانات محلياً في المتصفح.",
+                settingHighRes: "صور عالية الدقة",
+                settingHighResDesc: "تحسين جودة العرض بدلاً من مساحة التخزين.",
+                labelProfilePhoto: "الصورة الشخصية",
+                photoRequirements: "صيغة JPG أو PNG. الحجم الأقصى 2 ميجا.",
+                labelFullName: "الاسم الكامل",
+                labelBirth: "تاريخ ومحل الميلاد",
+                labelWhatsapp: "الوتصاب / الهاتف",
+                labelEmail: "البريد الإلكتروني",
+                labelSocial: "التواصل الاجتماعي",
+                labelDiplomas: "المؤهل العلمي",
+                labelDomain: "المجال",
+                labelYears: "عدد سنوات الخبرة",
+                labelFunctions: "اهم الوظائف التي تقلدت",
+                labelExperience: "التجربة في مجال التواصل وتغيير المسلكيات",
+                btnCancel: "إلغاء",
+                btnSave: "حفظ",
+                viewSecInfo: "معلومات عامة",
+                viewSecExperience: "الملف المهني",
+                yearsExpShort: "سنوات خبرة",
+                yearsExpLong: "سنوات الخبرة المهنية",
+                confirmDelete: "هل أنت متأكد من حذف هذا الخبير؟",
+                successSave: "تم حفظ الخبير بنجاح",
+                successDelete: "تم حذف الخبير",
+                successImport: "تم استيراد البيانات بنجاح",
+                errorImport: "خطأ أثناء الاستيراد"
+            }
+        };
+
+        // --- State Management ---
+        let experts = [];
+        let photos = {}; // Filename (lowercase) -> Base64
+        let currentLang = localStorage.getItem('sneps_lang') || 'fr';
+        let isGridView = true;
+        let chartInstance = null;
+
+        const DEFAULT_PHOTO = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23cbd5e1'%3E%3Cpath d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z'/%3E%3C/svg%3E";
+
+        // --- Core Functions ---
+
+        function init() {
+            loadData();
+            applyLanguage();
+            renderDashboard();
+            renderExperts();
+            updateDomainsFilter();
+            
+            // Setup mobile menu
+            document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+                const sidebar = document.querySelector('aside');
+                sidebar.classList.toggle('hidden');
+            });
+        }
+
+        function loadData() {
+            const savedExperts = localStorage.getItem('sneps_experts');
+            const savedPhotos = localStorage.getItem('sneps_photos');
+            experts = savedExperts ? JSON.parse(savedExperts) : [];
+            photos = savedPhotos ? JSON.parse(savedPhotos) : {};
+        }
+
+        function saveData() {
+            localStorage.setItem('sneps_experts', JSON.stringify(experts));
+            localStorage.setItem('sneps_photos', JSON.stringify(photos));
+            updateDomainsFilter();
+        }
+
+        function setLanguage(lang) {
+            currentLang = lang;
+            localStorage.setItem('sneps_lang', lang);
+            applyLanguage();
+            renderDashboard();
+            renderExperts();
+        }
+
+        function applyLanguage() {
+            const isRTL = currentLang === 'ar';
+            document.documentElement.dir = isRTL ? 'rtl' : 'ltr';
+            document.documentElement.lang = currentLang;
+
+            // Highlight active button
+            document.getElementById('lang-fr').classList.toggle('bg-emerald-600', currentLang === 'fr');
+            document.getElementById('lang-fr').classList.toggle('text-white', currentLang === 'fr');
+            document.getElementById('lang-ar').classList.toggle('bg-emerald-600', currentLang === 'ar');
+            document.getElementById('lang-ar').classList.toggle('text-white', currentLang === 'ar');
+
+            // Apply translations to data-i18n elements
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (i18n[currentLang][key]) el.textContent = i18n[currentLang][key];
+            });
+
+            // Apply to placeholders
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-i18n-placeholder');
+                if (i18n[currentLang][key]) el.placeholder = i18n[currentLang][key];
+            });
+
+            updatePageTitle();
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+            
+            document.querySelectorAll('.sidebar-link').forEach(el => el.classList.remove('active'));
+            event.currentTarget.classList.add('active');
+            
+            updatePageTitle(tabId);
+            
+            if (tabId === 'dashboard') renderDashboard();
+            if (tabId === 'directory') renderExperts();
+
+            // Hide mobile menu on selection
+            if (window.innerWidth < 1024) {
+                document.querySelector('aside').classList.add('hidden');
+            }
+        }
+
+        function updatePageTitle(tabId) {
+            const titles = {
+                dashboard: i18n[currentLang].navDashboard,
+                directory: i18n[currentLang].navDirectory,
+                import: i18n[currentLang].navImport,
+                settings: i18n[currentLang].navSettings
+            };
+            document.getElementById('page-title').textContent = titles[tabId] || i18n[currentLang].navDashboard;
+        }
+
+        // --- Experts Logic ---
+
+        function renderExperts() {
+            const container = document.getElementById('experts-container');
+            const emptyState = document.getElementById('empty-state');
+            const filterDomain = document.getElementById('filter-domain').value;
+            const searchTerm = document.getElementById('global-search').value.toLowerCase();
+
+            let filtered = experts.filter(ex => {
+                const matchesDomain = !filterDomain || ex.domain === filterDomain;
+                const matchesSearch = !searchTerm || 
+                    ex.name.toLowerCase().includes(searchTerm) || 
+                    ex.domain.toLowerCase().includes(searchTerm);
+                return matchesDomain && matchesSearch;
+            });
+
+            container.innerHTML = '';
+            
+            if (filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            filtered.forEach(ex => {
+                const card = createExpertCard(ex);
+                container.appendChild(card);
+            });
+        }
+
+        function createExpertCard(ex) {
+            const photoSrc = ex.photo || findPhotoByExpertName(ex.name) || DEFAULT_PHOTO;
+            const div = document.createElement('div');
+            div.className = "group bg-white rounded-[2rem] p-5 border border-slate-200 card-hover cursor-pointer relative";
+            div.onclick = () => openViewModal(ex.id);
+            
+            div.innerHTML = `
+                <div class="flex items-center gap-4 mb-5">
+                    <div class="w-16 h-16 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 shadow-inner">
+                        <img src="${photoSrc}" class="w-full h-full object-cover">
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h4 class="font-black text-slate-800 text-sm truncate group-hover:text-emerald-600 transition-colors">${ex.name}</h4>
+                        <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider truncate">${ex.domain || 'Sans Domaine'}</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center justify-between py-3 border-t border-slate-50 mb-4">
+                    <div class="text-center">
+                        <p class="text-[9px] font-black text-slate-400 uppercase tracking-tighter">${i18n[currentLang].yearsExpShort}</p>
+                        <p class="text-sm font-black text-slate-700">${ex.years || 0}</p>
+                    </div>
+                    <div class="flex gap-2">
+                        ${ex.whatsapp ? `<span class="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-500 text-xs"><i class="fab fa-whatsapp"></i></span>` : ''}
+                        ${ex.email ? `<span class="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center text-blue-500 text-xs"><i class="far fa-envelope"></i></span>` : ''}
+                    </div>
+                </div>
+
+                <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                    <div class="bg-emerald-500 h-full rounded-full" style="width: ${Math.min((ex.years/40)*100, 100)}%"></div>
+                </div>
+                
+                <button onclick="event.stopPropagation(); deleteExpert('${ex.id}')" class="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-all text-slate-300 hover:text-red-500 p-2">
+                    <i class="fas fa-trash-alt text-xs"></i>
+                </button>
+            `;
+            return div;
+        }
+
+        function findPhotoByExpertName(name) {
+            if (!name) return null;
+            const clean = name.toLowerCase().trim();
+            // Try direct matches
+            for (let filename in photos) {
+                if (filename.includes(clean) || clean.includes(filename.split('.')[0])) {
+                    return photos[filename];
+                }
+            }
+            return null;
+        }
+
+        // --- Modals ---
+
+        function openAddModal() {
+            document.getElementById('expert-form').reset();
+            document.getElementById('expert-id').value = '';
+            document.getElementById('modal-expert-title').textContent = i18n[currentLang].btnAddExpert;
+            document.getElementById('expert-photo-preview').classList.add('hidden');
+            document.getElementById('photo-icon').classList.remove('hidden');
+            
+            showModal('expert-modal');
+        }
+
+        function openViewModal(id) {
+            const ex = experts.find(e => e.id == id);
+            if (!ex) return;
+
+            document.getElementById('view-name').textContent = ex.name;
+            document.getElementById('view-domain-badge').textContent = ex.domain || 'EXPERT';
+            document.getElementById('view-photo').src = ex.photo || findPhotoByExpertName(ex.name) || DEFAULT_PHOTO;
+            
+            document.getElementById('view-whatsapp').textContent = ex.whatsapp || 'N/A';
+            document.getElementById('view-whatsapp').href = ex.whatsapp ? `https://wa.me/${ex.whatsapp.replace(/\D/g,'')}` : '#';
+            
+            document.getElementById('view-email').textContent = ex.email || 'N/A';
+            document.getElementById('view-email').href = ex.email ? `mailto:${ex.email}` : '#';
+
+            document.getElementById('view-birth').textContent = ex.birth || 'N/A';
+            document.getElementById('view-social').textContent = ex.social || 'N/A';
+            document.getElementById('view-diplomas').textContent = ex.diplomas || 'N/A';
+            
+            document.getElementById('view-years-count').textContent = ex.years || 0;
+            document.getElementById('view-functions').textContent = ex.functions || 'N/A';
+            document.getElementById('view-commExp').textContent = ex.commExp || 'N/A';
+            
+            showModal('view-modal');
+            
+            // Animate progress bar
+            setTimeout(() => {
+                document.getElementById('view-exp-bar').style.width = `${Math.min((ex.years/40)*100, 100)}%`;
+            }, 300);
+
+            // Store ID for editing
+            document.getElementById('view-modal').dataset.currentId = id;
+        }
+
+        function editExpertFromView() {
+            const id = document.getElementById('view-modal').dataset.currentId;
+            closeViewModal();
+            const ex = experts.find(e => e.id == id);
+            
+            document.getElementById('expert-id').value = ex.id;
+            document.getElementById('field-name').value = ex.name;
+            document.getElementById('field-birth').value = ex.birth;
+            document.getElementById('field-whatsapp').value = ex.whatsapp;
+            document.getElementById('field-email').value = ex.email;
+            document.getElementById('field-social').value = ex.social;
+            document.getElementById('field-diplomas').value = ex.diplomas;
+            document.getElementById('field-domain').value = ex.domain;
+            document.getElementById('field-years').value = ex.years;
+            document.getElementById('field-functions').value = ex.functions;
+            document.getElementById('field-commExp').value = ex.commExp;
+            
+            if (ex.photo || findPhotoByExpertName(ex.name)) {
+                document.getElementById('expert-photo-preview').src = ex.photo || findPhotoByExpertName(ex.name);
+                document.getElementById('expert-photo-preview').classList.remove('hidden');
+                document.getElementById('photo-icon').classList.add('hidden');
+            }
+            
+            showModal('expert-modal');
+        }
+
+        function showModal(id) {
+            const overlay = document.getElementById('modal-overlay');
+            const modal = document.getElementById(id);
+            const content = document.getElementById(`${id}-content`);
+            
+            overlay.classList.remove('hidden');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                overlay.classList.add('opacity-100');
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        function closeModal(id) {
+            const overlay = document.getElementById('modal-overlay');
+            const modal = document.getElementById(id);
+            const content = document.getElementById(`${id}-content`);
+            
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            overlay.classList.remove('opacity-100');
+            
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                overlay.classList.add('hidden');
+            }, 300);
+        }
+
+        function closeExpertModal() { closeModal('expert-modal'); }
+        function closeViewModal() { closeModal('view-modal'); }
+
+        // --- Data Operations ---
+
+        function saveExpert() {
+            const form = document.getElementById('expert-form');
+            if (!form.checkValidity()) return form.reportValidity();
+
+            const id = document.getElementById('expert-id').value || Date.now();
+            const expertData = {
+                id: id,
+                name: document.getElementById('field-name').value,
+                birth: document.getElementById('field-birth').value,
+                whatsapp: document.getElementById('field-whatsapp').value,
+                email: document.getElementById('field-email').value,
+                social: document.getElementById('field-social').value,
+                diplomas: document.getElementById('field-diplomas').value,
+                domain: document.getElementById('field-domain').value,
+                years: parseInt(document.getElementById('field-years').value) || 0,
+                functions: document.getElementById('field-functions').value,
+                commExp: document.getElementById('field-commExp').value,
+                photo: document.getElementById('expert-photo-preview').src.startsWith('data:') ? document.getElementById('expert-photo-preview').src : null
+            };
+
+            const idx = experts.findIndex(e => e.id == id);
+            if (idx > -1) experts[idx] = expertData;
+            else experts.unshift(expertData);
+
+            saveData();
+            closeExpertModal();
+            renderExperts();
+            renderDashboard();
+            alert(i18n[currentLang].successSave);
+        }
+
+        function deleteExpert(id) {
+            if (confirm(i18n[currentLang].confirmDelete)) {
+                experts = experts.filter(e => e.id != id);
+                saveData();
+                renderExperts();
+                renderDashboard();
+            }
+        }
+
+        function previewPhoto(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const preview = document.getElementById('expert-photo-preview');
+                    preview.src = e.target.result;
+                    preview.classList.remove('hidden');
+                    document.getElementById('photo-icon').classList.add('hidden');
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function handleExcelImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
+                // Skip header row if exists
+                const startIdx = isNaN(rows[0][rows[0].length-1]) ? 1 : 0;
+                
+                const newExperts = rows.slice(startIdx).filter(row => row[0]).map(row => ({
+                    id: Date.now() + Math.random(),
+                    name: String(row[0] || ''),
+                    birth: String(row[1] || '') + (row[2] ? ' ' + row[2] : ''),
+                    whatsapp: String(row[3] || ''),
+                    email: String(row[4] || ''),
+                    social: String(row[5] || ''),
+                    diplomas: String(row[6] || ''),
+                    domain: String(row[7] || ''),
+                    functions: String(row[8] || ''),
+                    years: parseInt(row[9]) || 0,
+                    commExp: String(row[10] || ''),
+                    photo: null
+                }));
+
+                experts = [...newExperts, ...experts];
+                saveData();
+                alert(i18n[currentLang].successImport + " (" + newExperts.length + ")");
+                renderExperts();
+                renderDashboard();
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function handlePhotosImport(event) {
+            const files = event.target.files;
+            let loaded = 0;
+            Array.from(files).forEach(file => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    photos[file.name.toLowerCase()] = e.target.result;
+                    loaded++;
+                    if (loaded === files.length) {
+                        saveData();
+                        alert(`${loaded} photos importées et associées.`);
+                        renderExperts();
+                        renderDashboard();
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function exportToExcel() {
+            const data = experts.map(ex => ({
+                'Nom Complet': ex.name,
+                'Date/Lieu Naissance': ex.birth,
+                'WhatsApp': ex.whatsapp,
+                'Email': ex.email,
+                'Réseaux Sociaux': ex.social,
+                'Diplômes': ex.diplomas,
+                'Domaine': ex.domain,
+                'Fonctions': ex.functions,
+                'Années Expérience': ex.years,
+                'Expérience Comm': ex.commExp
+            }));
+            const ws = XLSX.utils.json_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Experts");
+            XLSX.writeFile(wb, `PNES_Experts_${new Date().toISOString().split('T')[0]}.xlsx`);
+        }
+
+        function clearAllData() {
+            if (confirm("ACTION IRRÉVERSIBLE: Supprimer TOUTES les données ?")) {
+                experts = [];
+                photos = {};
+                saveData();
+                renderExperts();
+                renderDashboard();
+            }
+        }
+
+        // --- Dashboard & Analytics ---
+
+        function renderDashboard() {
+            // Stats
+            document.getElementById('stat-total-count').textContent = experts.length;
+            
+            const totalYears = experts.reduce((sum, e) => sum + (e.years || 0), 0);
+            const avgYears = experts.length ? (totalYears / experts.length).toFixed(1) : 0;
+            document.getElementById('stat-avg-exp').textContent = `${avgYears} ${currentLang === 'ar' ? 'سنة' : 'ans'}`;
+            
+            const domains = new Set(experts.map(e => e.domain).filter(d => d));
+            document.getElementById('stat-domains-count').textContent = domains.size;
+            
+            document.getElementById('stat-photos-count').textContent = Object.keys(photos).size;
+
+            // Recent Experts
+            const recentContainer = document.getElementById('recent-experts-list');
+            recentContainer.innerHTML = '';
+            experts.slice(0, 4).forEach(ex => {
+                const div = document.createElement('div');
+                div.className = "flex items-center justify-between p-3 hover:bg-slate-50 rounded-xl transition-all cursor-pointer";
+                div.onclick = () => openViewModal(ex.id);
+                div.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <img src="${ex.photo || findPhotoByExpertName(ex.name) || DEFAULT_PHOTO}" class="w-8 h-8 rounded-lg object-cover bg-slate-100">
+                        <div>
+                            <p class="text-xs font-bold text-slate-800">${ex.name}</p>
+                            <p class="text-[10px] text-slate-400 uppercase tracking-tighter">${ex.domain || 'Expert'}</p>
+                        </div>
+                    </div>
+                    <span class="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-1 rounded-md">${ex.years || 0} ${i18n[currentLang].yearsExpShort}</span>
+                `;
+                recentContainer.appendChild(div);
+            });
+
+            renderCharts();
+        }
+
+        function renderCharts() {
+            const ctx = document.getElementById('chart-experience').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+
+            // Prepare data: counts of experts per experience bracket
+            const brackets = { '0-5': 0, '6-10': 0, '11-20': 0, '21-30': 0, '31+': 0 };
+            experts.forEach(ex => {
+                const y = ex.years || 0;
+                if (y <= 5) brackets['0-5']++;
+                else if (y <= 10) brackets['6-10']++;
+                else if (y <= 20) brackets['11-20']++;
+                else if (y <= 30) brackets['21-30']++;
+                else brackets['31+']++;
+            });
+
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(brackets),
+                    datasets: [{
+                        label: i18n[currentLang].yearsExpShort,
+                        data: Object.values(brackets),
+                        backgroundColor: '#10b981',
+                        borderRadius: 8,
+                        barThickness: 30
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { display: false }, ticks: { stepSize: 1 } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function updateDomainsFilter() {
+            const select = document.getElementById('filter-domain');
+            const currentVal = select.value;
+            const domains = [...new Set(experts.map(e => e.domain).filter(d => d))].sort();
+            
+            select.innerHTML = `<option value="">${i18n[currentLang].filterAllDomains}</option>`;
+            domains.forEach(d => {
+                const opt = document.createElement('option');
+                opt.value = d;
+                opt.textContent = d;
+                if (d === currentVal) opt.selected = true;
+                select.appendChild(opt);
+            });
+        }
+
+        function handleSearch(val) {
+            renderExperts();
+        }
+
+        function setGridView(isGrid) {
+            isGridView = isGrid;
+            document.getElementById('view-grid').classList.toggle('bg-white', isGrid);
+            document.getElementById('view-grid').classList.toggle('text-emerald-600', isGrid);
+            document.getElementById('view-list').classList.toggle('bg-white', !isGrid);
+            document.getElementById('view-list').classList.toggle('text-emerald-600', !isGrid);
+            
+            const container = document.getElementById('experts-container');
+            if (isGrid) {
+                container.className = "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6";
+            } else {
+                container.className = "flex flex-col gap-4";
+            }
+            renderExperts();
+        }
+
+        function printExpertProfile() {
+            window.print();
+        }
+
+        // Start App
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
